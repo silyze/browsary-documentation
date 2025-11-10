@@ -1,97 +1,40 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Browsary overview"
+description: "Understand the surface area of the Browsary HTTP API before diving into individual endpoints."
 ---
 
-## Setting up
+Browsary pairs a managed headless browser fleet with project-scoped AI pipelines and automation tooling. Every feature exposed in the app is also available under the `/api` namespace so you can onboard users programmatically, automate browser sessions, or run and evolve pipelines from CI.
 
-Get your documentation site up and running in minutes.
+## Platform pillars
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+- **Identity & security** – cookie-backed sessions for humans, API keys for services, hard requirements for email verification and TOTP-based two-factor auth.
+- **Projects & resources** – every project slug unlocks a dedicated `/[project]/api/...` surface for pipelines, functions, MCP servers, proxies, and browser sessions.
+- **Execution fabric** – coordinate browser containers, capture logs, and stream pipeline outputs over SSE without leaving the API.
+- **Billing controls** – check balances, start subscriptions, issue one-off top-ups, and receive Stripe webhooks to mirror the ledgers in your systems.
+- **Integration hooks** – external session bootstrap endpoints and a low-level coordinator API make it easy to plug Browsary into existing infrastructure.
 
-## Make it yours
+## Base URLs
 
-Design a docs site that looks great and empowers your users.
+| Environment | Base URL | Notes |
+| --- | --- | --- |
+| Production | `https://<your-app-domain>` | All documented endpoints live under this host with a `/api` prefix for global calls or `/:project/api` for project resources. |
+| Local development | `http://localhost:3000` | When running `npm run dev` you still hit the same relative paths, e.g. `http://localhost:3000/api/projects`. |
 
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+> Tip: `GET /api` always returns the deployed API version plus a `subject` payload so you can validate that authentication worked before issuing sensitive calls.
 
-## Create beautiful pages
+## Auth choices at a glance
 
-Everything you need to create world-class documentation.
+- **Session cookies** – created by the `POST /api/auth/login` flow and automatically refreshed by verification, reset, and 2FA endpoints. Cookies are required for dashboard access.
+- **API keys** – mint scoped keys under `/api/api-keys` and send them as `x-api-key` or `Authorization: ApiKey <value>`. Keys inherit the owner’s permissions but can be locked to specific projects or permission strings.
+- **External tokens** – some integration endpoints (`/api/external-session` and `/api/coordinator/<token>/*`) expect shared secrets provided through environment variables.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Resource map
 
-## Need inspiration?
+| Area | When to use it |
+| --- | --- |
+| **Core reference** | `/api` root discovery, authentication flows, API key management, user/project CRUD. |
+| **Billing** | Subscribe to plans, surface topline usage, or start customer-hosted billing portal sessions. |
+| **Project APIs** | Everything that depends on a project slug: pipelines, functions, browser sessions, MCP servers, proxies. |
+| **Integrations** | Coordinator commands, external session bootstrap, and Stripe webhook ingestion. |
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+Use the sidebar to jump into the relevant reference page once you know which category you need.

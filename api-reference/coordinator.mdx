@@ -1,0 +1,49 @@
+---
+title: "Coordinator API"
+description: "Low-level control plane endpoints used by the Browsary coordinator service."
+---
+
+All coordinator endpoints are prefixed with `/api/coordinator/{token}`. The `{token}` path segment must match `process.env.COORDINATOR_TOKEN`. Calls are rejected if the token mismatches, so keep it server-side.
+
+## Discovery
+
+### GET `/api/coordinator/{token}`
+
+Returns `{ service: "browsary::coordinator", version, subject: coordinator.url }`. Useful as a health check between the control plane and the API.
+
+## Event streaming
+
+### GET `/api/coordinator/{token}/events`
+
+Server-sent events (SSE) stream that forwards:
+
+- `log` events: `{ resourceId, log }`
+- `status` events: `{ resourceId, service, status }`
+
+Use this to observe container lifecycles in real time.
+
+## Logging
+
+| Endpoint | Payload | Notes |
+| --- | --- | --- |
+| `PUT /api/coordinator/{token}/logs` | `{ area, message, scopeArea, scopeId, severity, resourceId?, parentScopeId?, object? }` | Validates severity (`debug`, `info`, `warn`, `error`, `fatal`). Creates a scoped logger and stores the event immediately. |
+| `PUT /api/coordinator/{token}/logs/batch` | `{ scopeArea, scopeId, resourceId?, parentScopeId?, messages: [{ severity, area, message, timestamp }] }` | Efficiently emits multiple logs in one request. |
+
+Both endpoints accept optional `object` payloads; the API redacts sensitive strings (tokens, secrets) before persisting them.
+
+## Service status
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/coordinator/{token}/status/{resourceId}/{service}` | Returns the current status (`running` or `stopped`). |
+| `PUT /api/coordinator/{token}/status/{resourceId}/{service}` | Body `{ status: "running" | "stopped" }`. Updates the coordinator’s notion of the service state. |
+| `GET /api/coordinator/{token}/status/{resourceId}/{service}/{status}/wait` | Blocks until the service reaches the desired status. |
+
+## Usage reporting
+
+### POST `/api/coordinator/{token}/usage`
+
+- **Body** – `{ resourceId, amount, type }` where `amount` is a decimal string and `type` is one of the container resource enums (`cpu`, `memory`, `network`, etc.).
+- **Response** – `{ action: "continue" | "shutdown", status: "error"? }`. When the API runs into validation or billing issues it responds with `action: "shutdown"` so your coordinator can terminate the workload safely.
+
+Wrap calls in retry logic—usage reports often run in the background while a session streams logs elsewhere.

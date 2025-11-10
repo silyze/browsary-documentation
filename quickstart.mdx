@@ -1,80 +1,100 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Make your first authenticated request against the Browsary API and provision a project-ready browser session."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+- A deployed Browsary instance (local `npm run dev` works while you explore).
+- SMTP, database, Redis, browser server, and OpenAI credentials configured as described in the `browser-ai` repository README.
+- `curl` or an HTTP client of your choice.
 
-### Step 1: Set up your local environment
+> URLs below assume `http://localhost:3000`; swap in your production hostname when ready.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+## 1. Create or sign in to an account
 
-### Step 2: Deploy your changes
+Use the registration or login endpoints to obtain a session cookie. The response always includes the JWT for native clients.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+```bash
+curl -i http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "dev@example.com", "password": "super-secret", "remember": true }'
+```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+The response looks like:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+```json
+{
+  "status": "ok",
+  "token": "eyJhbGciOiJIUzI1NiIs..."
+}
+```
 
-### Step 3: Go live
+Browsary sets an `HttpOnly` `token` cookie when `remember` is `true`. Keep either the cookie jar or `token` string for subsequent calls.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+## 2. Issue an API key
 
-## Next steps
+API keys are safer for automation than long-lived session cookies. Create one scoped to your development projects:
 
-Now that you have your docs running, explore these key features:
+```bash
+curl http://localhost:3000/api/api-keys \
+  -X PUT \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<SESSION_TOKEN>" \
+  -d '{
+    "name": "local-cli",
+    "accessType": "projects",
+    "projectIds": ["sandbox"]
+  }'
+```
 
-<CardGroup cols={2}>
+The API returns a `secret` once—store it securely. Use either the `secret` or its `keyPrefix` with the `x-api-key` header:
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+```bash
+curl http://localhost:3000/api \
+  -H "x-api-key: brw_live_123..."`
+```
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+## 3. Create a project and bootstrap a browser session
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+Create a fresh project (requires an email-verified session or API key):
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+```bash
+curl http://localhost:3000/api/projects \
+  -X PUT \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<SESSION_TOKEN>" \
+  -d '{
+    "name": "Marketing Research",
+    "description": "Agents that summarise competitor landing pages",
+    "public": false,
+    "slug": "marketing-research"
+  }'
+```
 
-</CardGroup>
+The response body contains the new project ID. Use that slug to hit project-scoped endpoints, such as creating a persistent browser session:
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+```bash
+curl http://localhost:3000/marketing-research/api/sessions \
+  -X PUT \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: brw_live_123..." \
+  -d '{
+    "name": "Chrome bot",
+    "description": "Keeps a Chrome window up for scraping",
+    "screen": { "width": 1440, "height": 900 },
+    "args": "",
+    "image": "google-chrome",
+    "cookies": []
+  }'
+```
+
+The call returns a session identifier you can later start via `POST /marketing-research/api/sessions/{sessionId}/start`.
+
+## 4. Verify access
+
+- `GET /api` → confirms the API version and echoes the authenticated subject.
+- `GET /marketing-research/api` → returns project metadata when the slug is correct and you have permission.
+- `GET /marketing-research/api/pipelines` → should return an empty array on a brand-new project, proving project scoping is set up correctly.
+
+Once these checks succeed you can move on to the detailed reference sections for pipelines, functions, MCP servers, or billing—no extra setup is required.
